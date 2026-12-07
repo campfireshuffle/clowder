@@ -18,12 +18,12 @@ Or `go install github.com/campfireshuffle/clowder@latest`, or a binary from [Rel
 ## Use
 
 ```sh
-clowder invite                 # on one machine, prints a one-time code
-clowder join <code>            # on the other, compare the fingerprints, then accept
+clowder invite               # on one machine, prints a one-time code
+clowder join <code>          # on the other, compare the fingerprints, then accept
 
-clowder share web 3000         # offer a port, a host:port or a Unix socket (--udp for UDP)
-clowder connect laptop-a/web   # reach laptop-a's "web" on 127.0.0.1
-clowder ls                     # list machines, links, shares and connections
+clowder share web 3000       # offer a port, a host:port or a Unix socket (--udp for UDP)
+clowder connect box-a/web    # reach box-a's "web" on 127.0.0.1
+clowder ls                   # list machines, links, shares and connections
 ```
 
 `clowder help` lists the rest: `nc`, `remove`, `reset`, `unshare`, `disconnect`, `relay`, `up` and `down`.

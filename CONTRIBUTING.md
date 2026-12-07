@@ -46,7 +46,7 @@ Every change keeps these true. Each has a test or an e2e check; a change that to
 
 ## Docs
 
-README, examples and ARCHITECTURE.md describe what the code does today. Update them in the same change. Use generic names in examples (`laptop-a`, `laptop-b`), and never include real hostnames, addresses, keys or invite codes.
+README, examples and ARCHITECTURE.md describe what the code does today. Update them in the same change. Use generic names in examples (`box-a`, `box-b`), and never include real hostnames, addresses, keys or invite codes.
 
 ## Commits and pull requests
 

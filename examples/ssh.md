@@ -2,30 +2,30 @@
 
 `clowder nc` connects stdin and stdout to a share, which is what SSH's `ProxyCommand` wants. It needs no local port.
 
-This example uses two machines in one group, `laptop-a` and `laptop-b`. `laptop-b` connects to `laptop-a`.
+This example uses two machines in one group, `box-a` and `box-b`. `box-b` connects to `box-a`.
 
-## 1. Share SSH on laptop-a
+## 1. Share SSH on box-a
 
-laptop-a needs an SSH server. On macOS, turn on Remote Login in System Settings → General → Sharing.
+box-a needs an SSH server. On macOS, turn on Remote Login in System Settings → General → Sharing.
 
 ```sh
 clowder share ssh 22
 ```
 
-## 2. Point SSH at it on laptop-b
+## 2. Point SSH at it on box-b
 
 In `~/.ssh/config`:
 
 ```
-Host laptop-a
-  ProxyCommand clowder nc laptop-a/ssh
+Host box-a
+  ProxyCommand clowder nc box-a/ssh
 ```
 
 Then:
 
 ```sh
-ssh laptop-a
-scp notes.txt laptop-a:
+ssh box-a
+scp notes.txt box-a:
 ```
 
-SSH still checks laptop-a's host key and your login as usual; clowder only carries the connection.
+SSH still checks box-a's host key and your login as usual; clowder only carries the connection.
