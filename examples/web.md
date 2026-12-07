@@ -1,8 +1,8 @@
 # Open a web app on another machine
 
-This example uses two machines in one group, `desk` and `laptop`. A dev server runs on desk, and laptop opens it in a browser.
+This example uses two machines in one group, `laptop-a` and `laptop-b`. A dev server runs on laptop-a, and laptop-b opens it in a browser.
 
-## 1. Share the port on desk
+## 1. Share the port on laptop-a
 
 ```sh
 clowder share web 3000
@@ -10,11 +10,11 @@ clowder share web 3000
 
 The server can keep listening on 127.0.0.1 only; clowder reaches it locally.
 
-## 2. Connect from laptop
+## 2. Connect from laptop-b
 
 ```sh
-clowder connect desk/web 3000
-# desk/web is on 127.0.0.1:3000.
+clowder connect laptop-a/web 3000
+# laptop-a/web is on 127.0.0.1:3000.
 ```
 
 Open http://127.0.0.1:3000. WebSockets and long-lived connections pass through. The port stays the same across restarts, so bookmarks keep working.

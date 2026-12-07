@@ -13,16 +13,16 @@ clowder turns your machines into a group that can reach each other's ports and s
 flowchart TB
     owner["Owner key<br/>(kept in your password manager,<br/>never stored on a machine)"]
     subgraph group["Group: machines whose certificates verify against the owner public key"]
-        laptop["laptop<br/>signing key · tailcat key · client keys"]
-        desk["desk<br/>signing key · tailcat key · client keys"]
-        server["server<br/>signing key · tailcat key · client keys"]
+        la["laptop-a<br/>signing key · tailcat key · client keys"]
+        lb["laptop-b<br/>signing key · tailcat key · client keys"]
+        lc["laptop-c<br/>signing key · tailcat key · client keys"]
     end
-    owner -- "signs certificate" --> laptop
-    owner -- "signs certificate" --> desk
-    owner -- "signs certificate" --> server
-    laptop <-- "sync, connect, share" --> desk
-    desk <-- "sync, connect, share" --> server
-    server <-- "sync, connect, share" --> laptop
+    owner -- "signs certificate" --> la
+    owner -- "signs certificate" --> lb
+    owner -- "signs certificate" --> lc
+    la <-- "sync, connect, share" --> lb
+    lb <-- "sync, connect, share" --> lc
+    lc <-- "sync, connect, share" --> la
 ```
 
 ## Records
@@ -50,7 +50,7 @@ sequenceDiagram
     I-->>You: one-time code
     You->>J: clowder join <code>
     J->>I: card signed by J
-    I-->>You: "laptop-2 (4KQ2-...) wants to join. Accept?"
+    I-->>You: "laptop-c (4KQ2-...) wants to join. Accept?"
     J-->>You: same fingerprint
     You->>I: y
     I->>I: owner key signs J's certificate
@@ -68,10 +68,10 @@ A share is a local port, `host:port` or Unix socket that a machine offers on a t
 
 ```mermaid
 flowchart LR
-    app["app on laptop<br/>(browser, ssh, game)"] --> local["127.0.0.1:N<br/>(clowder connect)"]
+    app["app on laptop-a<br/>(browser, ssh, game)"] --> local["127.0.0.1:N<br/>(clowder connect)"]
     local --> tunnel["WireGuard tunnel<br/>direct, or through a relay"]
-    tunnel --> check{"desk checks the caller:<br/>verified card,<br/>not removed?"}
-    check -- yes --> target["share target on desk<br/>port, host:port or socket"]
+    tunnel --> check{"laptop-b checks the caller:<br/>verified card,<br/>not removed?"}
+    check -- yes --> target["share target on laptop-b<br/>port, host:port or socket"]
     check -- no --> refuse["refused"]
 ```
 
@@ -83,10 +83,10 @@ sequenceDiagram
     participant M as Any of your machines
     participant P as Every other member
     participant S as Removed machine
-    You->>M: clowder remove laptop (paste owner key)
+    You->>M: clowder remove laptop-c (paste owner key)
     M->>M: owner key signs the removal
     M->>P: removal record (sync)
-    P->>P: refuse laptop's keys, drop its tunnels
+    P->>P: refuse laptop-c's keys, drop its tunnels
     S--xP: connections refused
     Note over S: it never had the owner key, so it can't add or remove anyone
 ```

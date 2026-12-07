@@ -2,9 +2,9 @@
 
 [Rex](https://www.superlogical.com/rex) runs a server on each machine that listens on a Unix socket. clowder can share that socket, so Rex on one of your machines can open the sessions of another, with no SSH or VPN in between.
 
-This example uses two machines in one group, `desk` and `laptop`. `laptop` opens `desk`'s sessions.
+This example uses two machines in one group, `laptop-a` and `laptop-b`. `laptop-b` opens `laptop-a`'s sessions.
 
-## 1. Share the Rex socket on desk
+## 1. Share the Rex socket on laptop-a
 
 Find the socket:
 
@@ -19,35 +19,35 @@ Share it, with the path decoded:
 clowder share rex "$HOME/Library/Application Support/rex/server.sock"
 ```
 
-## 2. Connect from laptop
+## 2. Connect from laptop-b
 
 Pick a local port you'll recognize:
 
 ```sh
-clowder connect desk/rex 7400
-# desk/rex is on 127.0.0.1:7400.
+clowder connect laptop-a/rex 7400
+# laptop-a/rex is on 127.0.0.1:7400.
 rex -S 127.0.0.1:7400 ls
 ```
 
 The port is saved, so it stays the same across restarts of either machine.
 
-## 3. Add desk as a host
+## 3. Add laptop-a as a host
 
 From the command line:
 
 ```sh
-rex hosts add desk 127.0.0.1:7400
-rex -S desk ls
+rex hosts add laptop-a 127.0.0.1:7400
+rex -S laptop-a ls
 ```
 
 Or in the Rex app: Settings → Remote Hosts → Add Remote Host, with `127.0.0.1:7400` as the URL.
 
 ## Both ways
 
-Run the same two steps the other way round: `share` on laptop, then `connect laptop/rex 7401` on desk.
+Run the same two steps the other way round: `share` on laptop-b, then `connect laptop-b/rex 7401` on laptop-a.
 
 ## Notes
 
-- Anyone who can open `127.0.0.1:7400` on laptop gets desk's Rex, as you. On a machine you share with other people, keep that in mind.
-- If desk restarts, laptop reconnects on its own within about 15 seconds.
+- Anyone who can open `127.0.0.1:7400` on laptop-b gets laptop-a's Rex, as you. On a machine you share with other people, keep that in mind.
+- If laptop-a restarts, laptop-b reconnects on its own within about 15 seconds.
 - `clowder ls` shows each connection's local port.
