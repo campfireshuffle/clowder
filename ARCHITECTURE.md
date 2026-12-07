@@ -82,7 +82,7 @@ sequenceDiagram
     actor You
     participant M as Any of your machines
     participant P as Every other member
-    participant S as Stolen machine
+    participant S as Removed machine
     You->>M: clowder remove laptop (paste owner key)
     M->>M: owner key signs the removal
     M->>P: removal record (sync)

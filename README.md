@@ -30,7 +30,7 @@ clowder ls                    # machines, links, shares and connections
 
 ## The owner key
 
-The first `invite` creates your owner key and shows it once. clowder stores it nowhere, so save it in your password manager. Only `invite` and `remove` need it, on any of your machines. A stolen machine can't add or remove anyone; remove it from another machine and the group refuses it.
+The first `invite` creates your owner key and shows it once. clowder stores it nowhere, so save it in your password manager. Only `invite` and `remove` need it, on any of your machines. Since no machine holds it, no single machine can change who's in the group.
 
 ## Examples
 
