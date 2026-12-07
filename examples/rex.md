@@ -29,7 +29,7 @@ clowder connect laptop-a/rex 7400
 rex -S 127.0.0.1:7400 ls
 ```
 
-The port is saved, so it stays the same across restarts of either machine.
+clowder saves the port, so it stays the same across restarts of either machine.
 
 ## 3. Add laptop-a as a host
 

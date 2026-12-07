@@ -4,7 +4,7 @@ clowder turns your machines into a group that can reach each other's ports and s
 
 ## The model
 
-- **The owner key is the group.** Only the owner key can add or remove machines. No machine stores it: you keep it in a password manager and paste it when you run `invite` or `remove`.
+- **The owner key is the group.** Only the owner key can add or remove machines. No machine stores it. You keep it in a password manager and paste it when you run `invite` or `remove`.
 - **Each machine has its own keys.** A signing key proves which machine it is. Its tailcat key gives it an address. Its client keys dial peers, one per peer.
 - **A certificate makes a machine a member.** The owner key signs "this machine belongs to the group". Every machine checks certificates against the group's public owner key.
 - **Members are equal.** Any member can sync with, connect to, and share with any other. Membership is the only thing the owner key decides.
@@ -60,7 +60,7 @@ sequenceDiagram
 
 ## Sync
 
-Members swap records over the tunnel on a fixed control port. A machine that hears something new passes it on at its next sync, so news reaches every member through any path. Every connection is checked: a caller must hold a client key listed on a verified, unremoved card.
+Members swap records over the tunnel on a fixed control port. A machine that hears something new passes it on at its next sync, so news reaches every member through any path. Each machine checks every connection, and admits a caller only if it holds a client key listed on a verified, unremoved card.
 
 ## Sharing and connecting
 
@@ -97,7 +97,7 @@ tailcat uses DERP relays to bootstrap every tunnel and to carry traffic when mac
 
 ## Processes and files
 
-One daemon runs per machine as your user, under launchd on macOS or a systemd user unit on Linux. The CLI and the daemon share a config directory: the CLI changes state, and the daemon reloads it and reports back through a status file.
+One daemon runs per machine as your user, under launchd on macOS or a systemd user unit on Linux. The CLI and the daemon share a config directory. The CLI changes state, and the daemon reloads it and reports back through a status file.
 
 ```mermaid
 flowchart LR
@@ -112,4 +112,4 @@ flowchart LR
 
 - It doesn't create a network adapter, change routes or DNS, or need root. Only the ports you share are reachable.
 - It doesn't carry broadcast or multicast, so games that find servers that way need a helper.
-- Machines in a group trust each other fully. Sharing with friends, who are other groups, is planned: a share will name which friends may use it.
+- Machines in a group trust each other fully. Sharing with friends, who are other groups, is planned. A share will name which friends may use it.

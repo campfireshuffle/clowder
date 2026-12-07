@@ -1,6 +1,6 @@
 # Play a game hosted on another machine
 
-clowder carries TCP and UDP, so games where you join by typing a server address work. Games that find servers by broadcasting on the local network don't see them: clowder forwards named ports, not a whole network.
+clowder carries TCP and UDP, so games where you join by typing a server address work. Games that find servers by broadcasting on the local network won't see them, because clowder forwards named ports, not a whole network.
 
 This example uses two machines in one group. `laptop-a` hosts the server, and `laptop-b` joins.
 

@@ -1,12 +1,12 @@
 # SSH to another machine
 
-`clowder nc` connects stdin and stdout to a share, which is what SSH's `ProxyCommand` wants. No local port is involved.
+`clowder nc` connects stdin and stdout to a share, which is what SSH's `ProxyCommand` wants. It needs no local port.
 
 This example uses two machines in one group, `laptop-a` and `laptop-b`. `laptop-b` connects to `laptop-a`.
 
 ## 1. Share SSH on laptop-a
 
-laptop-a needs an SSH server: on macOS, turn on Remote Login in System Settings → General → Sharing.
+laptop-a needs an SSH server. On macOS, turn on Remote Login in System Settings → General → Sharing.
 
 ```sh
 clowder share ssh 22
