@@ -33,7 +33,7 @@ Every change keeps these true. Each has a test or an e2e check; a change that to
 - **A machine dials each peer with its own client key.** A relay drops one of two connections that share a key.
 - **Each config directory runs one daemon.** A second daemon exits at once, and `down` stops the running one.
 - **A share's target never leaves its machine.** Peers learn only its name, port and protocol.
-- **Commands report only what happened.** `connect` claims a local port only once the daemon holds it, and any failure exits non-zero with the reason.
+- **Commands report only what happened.** `connect` claims a local port only once the daemon holds it, and any failure exits non-zero with the reason. Every command that changes something prints one line that says what it did. Undoing something that isn't there succeeds and says there was nothing to do.
 
 ## Rules
 

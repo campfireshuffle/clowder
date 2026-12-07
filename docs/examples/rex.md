@@ -25,7 +25,7 @@ Pick a local port you'll recognize:
 
 ```sh
 clowder connect box-a/rex 7400
-# box-a/rex is on 127.0.0.1:7400.
+# box-a/rex is on 127.0.0.1:7400. Undo with clowder disconnect box-a/rex.
 rex -S 127.0.0.1:7400 ls
 ```
 

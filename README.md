@@ -26,7 +26,7 @@ clowder connect box-a/web    # reach box-a's "web" on 127.0.0.1
 clowder ls                   # list machines, links, shares and connections
 ```
 
-`clowder help` lists the rest: `nc`, `remove`, `reset`, `unshare`, `disconnect`, `relay`, `up` and `down`.
+`clowder help` lists the rest: `nc`, `remove`, `reset`, `unshare`, `disconnect`, `relay`, `up` and `down`. Each command that changes something says what it did and how to undo it. `unshare` undoes `share`, `disconnect` undoes `connect`, and `reset` takes a machine out of its group, after asking. Then `clowder remove <name>` on another machine drops it from the others' lists.
 
 ## The owner key
 
@@ -45,7 +45,7 @@ The first `invite` creates your owner key and shows it once. clowder stores it n
 - [docs/relay.md](docs/relay.md) shows how to run your own relay instead of using tailcat's free public ones.
 - [CONTRIBUTING.md](CONTRIBUTING.md) covers building and testing clowder, and the promises every change keeps.
 
-Every member can reach what the others share, so pair only machines you control. Each machine's keys live in its config directory (`~/Library/Application Support/clowder` on macOS, `~/.config/clowder` on Linux); don't copy it to another machine.
+Every member can reach what the others share, so pair only machines you control. Each machine's keys live in its config directory (`~/Library/Application Support/clowder` on macOS, and `$XDG_STATE_HOME/clowder`, by default `~/.local/state/clowder`, on Linux); don't copy it to another machine.
 
 ## License
 

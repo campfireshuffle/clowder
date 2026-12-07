@@ -57,7 +57,7 @@ func makeGroup(st *State) {
 }
 
 func newGroup() *State {
-	st := newState()
+	st := newState("")
 	makeGroup(st)
 	return st
 }
@@ -350,7 +350,7 @@ func TestAdmit(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	joiner := newState()
+	joiner := newState("")
 	hello := func(j *State) message {
 		if j.Me().Addr == "" {
 			j.Me().Addr = "tcjoiner"
@@ -437,7 +437,7 @@ func TestAdmit(t *testing.T) {
 
 	t.Run("no limit on the group's size", func(t *testing.T) {
 		for range 20 {
-			if _, _, err := admit(hello(newState()), owner, yes); err != nil {
+			if _, _, err := admit(hello(newState("")), owner, yes); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -497,6 +497,8 @@ func TestRemoveNeedsTheOwnerKey(t *testing.T) {
 func TestOnlyTheOwnerKeyCertifiesAndRemoves(t *testing.T) {
 	t.Setenv("CLOWDER_HOME", t.TempDir())
 	first := newGroup()
+	first.Me().Name = "first"
+	first.touch()
 	owner := ownerOf(first)
 	if _, err := update(func(s *State) error {
 		s.Self.Owner, s.Self.Cert = first.Self.Owner, certify(owner, s.ID())
@@ -609,7 +611,7 @@ func TestReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := reset(); err != nil {
+	if err := reset(true, nil); err != nil {
 		t.Fatal(err)
 	}
 	after, err := read()
@@ -663,7 +665,7 @@ func TestOwnerKeyNeedsATerminal(t *testing.T) {
 	if k, err := stdinWith(formatOwnerKey(ownerOf(st)) + "\ny\n").key(st); err != nil || !k.Equal(ownerOf(st)) {
 		t.Fatalf("key from stdin: %v", err)
 	}
-	if _, err := stdinWith("").key(newState()); err == nil {
+	if _, err := stdinWith("").key(newState("")); err == nil {
 		t.Fatal("a machine with no group took a key")
 	}
 }

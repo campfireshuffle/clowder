@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -92,11 +93,20 @@ func homeDir() string {
 	if d := os.Getenv("CLOWDER_HOME"); d != "" {
 		return d
 	}
-	d, err := os.UserConfigDir()
-	if err != nil {
-		d = filepath.Join(os.Getenv("HOME"), ".config")
+	return defaultHome(runtime.GOOS, os.Getenv)
+}
+
+// defaultHome is where clowder keeps its files without CLOWDER_HOME:
+// ~/Library/Application Support/clowder on macOS, and elsewhere
+// $XDG_STATE_HOME/clowder, which defaults to ~/.local/state/clowder.
+func defaultHome(goos string, getenv func(string) string) string {
+	if goos == "darwin" {
+		return filepath.Join(getenv("HOME"), "Library", "Application Support", "clowder")
 	}
-	return filepath.Join(d, "clowder")
+	if d := getenv("XDG_STATE_HOME"); filepath.IsAbs(d) {
+		return filepath.Join(d, "clowder")
+	}
+	return filepath.Join(getenv("HOME"), ".local", "state", "clowder")
 }
 
 func statePath() string  { return filepath.Join(homeDir(), "state.json") }
@@ -118,8 +128,12 @@ func (s *State) person() ed25519.PublicKey {
 	return pub
 }
 
-func newState() *State {
-	name := os.Getenv("CLOWDER_NAME")
+// newState makes a new identity in no group. Its name is name, or if that's
+// empty, CLOWDER_NAME or the host's name.
+func newState(name string) *State {
+	if name == "" {
+		name = os.Getenv("CLOWDER_NAME")
+	}
 	if name == "" {
 		hostname, _ := os.Hostname()
 		name = strings.ToLower(strings.SplitN(hostname, ".", 2)[0])
@@ -149,7 +163,7 @@ func newState() *State {
 func loadState() (*State, error) {
 	b, err := os.ReadFile(statePath())
 	if errors.Is(err, os.ErrNotExist) {
-		return newState(), nil
+		return newState(""), nil
 	}
 	if err != nil {
 		return nil, err
@@ -302,6 +316,7 @@ func (s *State) merge(cards map[string]*Card, removals map[string]Signed) bool {
 		}
 		if got, ok := removedBy(r, person); ok && got == id {
 			s.Removals[id] = r
+			s.dropConnects(id)
 			changed = true
 		}
 	}
@@ -326,10 +341,45 @@ func (s *State) merge(cards map[string]*Card, removals map[string]Signed) bool {
 }
 
 // remove marks machine id as removed, for good, with a removal the owner key
-// signs.
-func (s *State) remove(owner ed25519.PrivateKey, id string) {
+// signs, and returns how many of this machine's connections to it it dropped.
+func (s *State) remove(owner ed25519.PrivateKey, id string) int {
 	s.Removals[id] = removal(owner, id)
 	s.index()
+	return s.dropConnects(id)
+}
+
+// dropConnects deletes this machine's connections to machine id, which has
+// left the group, and returns how many there were.
+func (s *State) dropConnects(id string) int {
+	n := len(s.Connects)
+	s.Connects = slices.DeleteFunc(s.Connects, func(c Connect) bool { return c.Peer == id })
+	return n - len(s.Connects)
+}
+
+// connName names a connection as clowder ls lists it: <machine>/<share>.
+func (s *State) connName(c Connect) string {
+	name := "(removed)"
+	if m := s.Members[c.Peer]; m != nil {
+		name = m.Name
+	}
+	return name + "/" + c.Share
+}
+
+// uniqueName returns base, or base-2, base-3 and so on if another current
+// member already has that name, for the machine id. Names are for people, so
+// they stay unique in the group.
+func (s *State) uniqueName(id, base string) string {
+	taken := map[string]bool{}
+	for mid, m := range s.Members {
+		if mid != id && !m.Removed {
+			taken[m.Name] = true
+		}
+	}
+	name := base
+	for i := 2; taken[name]; i++ {
+		name = fmt.Sprintf("%s-%d", base, i)
+	}
+	return name
 }
 
 // peers returns the other machines in the group, sorted by name.
@@ -375,6 +425,9 @@ func (s *State) clientKeyFor(id string) (key.NodePrivate, error) {
 
 // find resolves a machine name to its ID.
 func (s *State) find(name string) (string, error) {
+	if name == s.Me().Name {
+		return "", fmt.Errorf("%s is this machine", name)
+	}
 	var found []string
 	for _, id := range s.peers() {
 		if s.Members[id].Name == name {

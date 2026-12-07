@@ -136,8 +136,27 @@ func nc(ref string) error {
 }
 
 // reset stops the service and replaces this machine's identity with a new
-// one in no group. The relay setting stays.
-func reset() error {
+// one in no group, once the person agrees or with yes. The name and the relay
+// setting stay.
+func reset(yes bool, in *ownerInput) error {
+	// A state from another version can't be read, but reset still replaces
+	// it; then there is nothing to list.
+	name := ""
+	if st, err := read(); err == nil {
+		name = st.Me().Name
+		var conns []string
+		for _, c := range st.Connects {
+			conns = append(conns, st.connName(c))
+		}
+		fmt.Fprintf(out, "This forgets %s's identity, %s and %s.\n", name,
+			listed(count(len(st.Shares), "share"), sortedKeys(st.Shares)), listed(count(len(conns), "connection"), conns))
+		if st.Self.Owner != "" {
+			fmt.Fprintf(out, "The other machines still list %s until clowder remove %s runs on a machine with the owner key.\n", name, name)
+		}
+	}
+	if !yes && !in.confirm("Reset this machine?") {
+		return errors.New("nothing was reset")
+	}
 	// down returns once no daemon holds this home's lock, so none can
 	// write the old identity back.
 	if err := down(); err != nil {
@@ -164,12 +183,20 @@ func reset() error {
 	if b, err := os.ReadFile(statePath()); err == nil {
 		json.Unmarshal(b, &old)
 	}
-	st := newState()
+	st := newState(name)
 	st.Relay = old.Relay
 	if err := st.save(); err != nil {
 		return err
 	}
 	os.Remove(ncPath())
-	fmt.Println("This machine has a new identity and is in no group. Join one with clowder join <code>.")
+	fmt.Fprintf(out, "Reset %s. It has a new identity and is in no group; join one with clowder join <code>.\n", st.Me().Name)
 	return nil
+}
+
+// listed is "2 shares (web, ssh)", or just "0 shares".
+func listed(counted string, names []string) string {
+	if len(names) == 0 {
+		return counted
+	}
+	return counted + " (" + strings.Join(names, ", ") + ")"
 }

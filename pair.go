@@ -66,7 +66,9 @@ func invite(in *ownerInput) error {
 				return
 			}
 			answer(c, joinTimeout, func(msg message) message {
+				asked := ""
 				ask := func(name, fp string) bool {
+					asked = name
 					fmt.Printf("%s wants to join, with fingerprint %s.\nCheck that it shows the same fingerprint.\n", name, fp)
 					return in.confirm("Accept?")
 				}
@@ -75,7 +77,11 @@ func invite(in *ownerInput) error {
 					joined <- err
 					return message{Version: protocolVersion, Error: err.Error()}
 				}
-				fmt.Printf("%s joined.\n", name)
+				if asked != "" && name != asked {
+					fmt.Printf("%s joined as %s, since another machine is named %s.\n", asked, name, asked)
+				} else {
+					fmt.Printf("%s joined.\n", name)
+				}
 				joined <- nil
 				return reply
 			})
@@ -86,7 +92,7 @@ func invite(in *ownerInput) error {
 	}
 	defer srv.Close()
 
-	fmt.Printf("On the other machine, run:\n\n  clowder join %s\n\nThe code works once, for %v.\n", srv.TailcatAddr(), inviteTTL)
+	fmt.Printf("On the other machine, run:\n\n  clowder join %s\n\nThe code works once, for %d minutes. Press Ctrl-C to cancel it.\n", srv.TailcatAddr(), int(inviteTTL.Minutes()))
 	select {
 	case err := <-joined:
 		// Let the reply reach the joiner before the tunnel closes.
@@ -104,7 +110,8 @@ func invite(in *ownerInput) error {
 // card must be signed by the key its ID names, so a joiner can't take another
 // machine's ID, and the ID must be new to the group. ask shows the person the
 // joiner's name and fingerprint; only if they accept does the owner key
-// certify the machine.
+// certify the machine. admit returns the name the joiner takes, which join
+// makes unique in the group in the same way.
 func admit(msg message, owner ed25519.PrivateKey, ask func(name, fingerprint string) bool) (message, string, error) {
 	card := msg.Cards[msg.ID]
 	if card == nil {
@@ -155,7 +162,7 @@ func admit(msg message, owner ed25519.PrivateKey, ask func(name, fingerprint str
 	}
 	reply := st.msg()
 	reply.Person = st.Self.Owner
-	return reply, b.Name, nil
+	return reply, st.uniqueName(msg.ID, b.Name), nil
 }
 
 // join adds this machine to the group behind an invite code.
@@ -202,19 +209,10 @@ func join(code string) error {
 		s.touch()
 		s.index()
 		s.mergeMsg(reply)
-		// Names are for people, so keep this one unique in the group.
-		taken := map[string]bool{}
-		for _, id := range s.peers() {
-			taken[s.Members[id].Name] = true
-		}
-		if base := s.Me().Name; taken[base] {
-			for i := 2; ; i++ {
-				if name := fmt.Sprintf("%s-%d", base, i); !taken[name] {
-					s.Me().Name = name
-					s.touch()
-					break
-				}
-			}
+		// The inviter reports the same name: it picks it from the same view.
+		if name := s.uniqueName(s.ID(), s.Me().Name); name != s.Me().Name {
+			s.Me().Name = name
+			s.touch()
 		}
 		return nil
 	})
@@ -225,6 +223,6 @@ func join(code string) error {
 	if m := st.Members[reply.ID]; m != nil {
 		inviter = m.Name + "'s"
 	}
-	fmt.Printf("Joined %s group as %s. It has %d machines.\n", inviter, st.Me().Name, len(st.peers())+1)
+	fmt.Fprintf(out, "Joined %s group as %s. It has %d machines. To leave it, run clowder reset.\n", inviter, st.Me().Name, len(st.peers())+1)
 	return nil
 }

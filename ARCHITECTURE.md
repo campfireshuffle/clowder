@@ -35,11 +35,11 @@ Everything machines tell each other is a signed record, passed along as the orig
 | Certificate | the owner key | this machine belongs to the group |
 | Removal | the owner key | this machine no longer belongs to the group |
 
-A machine accepts a card only if its signature verifies, its certificate verifies, and its sequence number is higher than the one it holds. A removal is permanent.
+A machine accepts a card only if its signature verifies, its certificate verifies, and its sequence number is higher than the one it holds. A removal is permanent. When a machine hears of one, it also drops its own connections to the removed machine.
 
 ## Joining
 
-An invite code is a temporary tailcat address. It works for one join and expires after ten minutes. Both machines show the joiner's fingerprint, and the inviter accepts it before signing anything.
+An invite code is a temporary tailcat address. It works for one join and expires after ten minutes. Both machines show the joiner's fingerprint, and the inviter accepts it before signing anything. A joiner keeps its name unless a current member already has it; then it takes the next free one, such as `box-c-2`, and both machines print the name it got.
 
 ```mermaid
 sequenceDiagram
@@ -97,7 +97,7 @@ tailcat uses DERP relays to bootstrap every tunnel and to carry traffic when mac
 
 ## Processes and files
 
-One daemon runs per machine as your user, under launchd on macOS or a systemd user unit on Linux. The CLI and the daemon share a config directory. The CLI changes state, and the daemon reloads it and reports back through a status file.
+One daemon runs per machine as your user, under launchd on macOS or a systemd user unit on Linux. `clowder up` writes the service definition for the current binary and restarts the daemon, so an upgrade takes over at once. On Linux, a Homebrew install's unit runs the stable `<prefix>/bin/clowder` rather than the versioned Cellar path. The CLI and the daemon share a config directory: `~/Library/Application Support/clowder` on macOS, and `$XDG_STATE_HOME/clowder` (by default `~/.local/state/clowder`) on Linux. The CLI changes state, and the daemon reloads it and reports back through a status file.
 
 ```mermaid
 flowchart LR

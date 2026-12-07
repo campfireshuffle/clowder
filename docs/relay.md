@@ -38,4 +38,6 @@ On each machine:
 clowder relay https://example.com/derpmap.json
 ```
 
+clowder fetches the map first and refuses a URL that doesn't serve one, so a typo changes nothing. A change restarts clowder on the new relay.
+
 Each machine picks its nearest region from the map, and its address names that relay. Peers reach it there without fetching the map themselves, so machines on different relays still talk to each other. `clowder relay default` goes back to the public relays.

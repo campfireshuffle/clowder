@@ -53,7 +53,7 @@ mutant "a daemon takes no lock" daemon.go \
 mutant "down doesn't stop the daemon" service.go \
 	'src.replace("pid := daemonPID()\n\t\tif pid == 0 {", "pid := 0\n\t\tif pid == 0 {")'
 mutant "relay doesn't restart the daemon" main.go \
-	'src.replace("if !running() {\n\t\tfmt.Println(\"Relay set.", "if true {\n\t\tfmt.Println(\"Relay set.")'
+	'src.replace("if !running() {\n\t\tfmt.Fprintf(out, \"Relay set to", "if true {\n\t\tfmt.Fprintf(out, \"Relay set to")'
 mutant "a restart picks a new region" daemon.go \
 	'src.replace("if ci.RegionID == 0 || ci.Expand", "if true || ci.Expand")'
 mutant "a region missing from the map is kept" daemon.go \
@@ -64,5 +64,38 @@ mutant "connect claims a port it couldn't bind" main.go \
 	'src.replace("case cs.Error == \"\":", "case true:")'
 mutant "peers never re-introduce themselves" daemon.go \
 	'src.replace("p.client.Ping(ctx)", "(tailcat.PingResult{}), error(nil)")'
+
+mutant "connect again picks a new port" main.go \
+	'src.replace("if port == 0 {\n\t\t\t\tport = p.Port", "if false {\n\t\t\t\tport = p.Port")'
+mutant "sharing a name again says nothing replaced" main.go \
+	'src.replace("case old.Target == target && old.Proto == proto:", "case old != nil:")'
+mutant "unsharing nothing fails" main.go \
+	'src.replace("if !found {\n\t\tfmt.Fprintf(out, \"Nothing is shared as %s; nothing to do.\\n\", name)\n\t\treturn nil", "if !found {\n\t\treturn errors.New(\"nothing\")")'
+mutant "a removal keeps connections to the machine" state.go \
+	'src.replace("s.dropConnects(id)\n\t\t\tchanged = true", "changed = true")'
+mutant "disconnect misses a leftover connection" main.go \
+	'src.replace("if s.connName(c) == ref {", "if m := s.Members[c.Peer]; m != nil && !m.Removed && s.connName(c) == ref {")'
+mutant "remove doesn't count the dropped connections" main.go \
+	'src.replace("dropped = s.remove(owner, id)", "s.remove(owner, id)")'
+mutant "ls doesn't mark a gone share" main.go \
+	'src.replace("if _, ok := m.Shares[c.Share]; !ok {", "if false {")'
+mutant "relay saves a URL without a map" main.go \
+	'src.replace("} else if err := checkRelayMap(url); err != nil {", "} else if err := error(nil); err != nil {")'
+mutant "this machine's name is unknown" state.go \
+	'src.replace("if name == s.Me().Name {\n\t\treturn \"\", fmt.Errorf", "if false {\n\t\treturn \"\", fmt.Errorf")'
+mutant "invite reports the asked-for name" pair.go \
+	'src.replace("return reply, st.uniqueName(msg.ID, b.Name), nil", "return reply, b.Name, nil")'
+mutant "reset forgets the name" nc.go \
+	'src.replace("st := newState(name)", "st := newState(\"\")")'
+mutant "reset doesn't ask" nc.go \
+	'src.replace("if !yes && !in.confirm(", "if false && !in.confirm(")'
+mutant "up leaves a running daemon" service.go \
+	'src.replace("if err := stopDaemon(); err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn startDetached(exe)", "return startDetached(exe)")'
+mutant "Linux keeps files in ~/.config" state.go \
+	'src.replace("\".local\", \"state\", \"clowder\"", "\".config\", \"clowder\"")'
+mutant "the service runs the Cellar path" service.go \
+	'src.replace("\treturn link\n", "\treturn exe\n")'
+mutant "version ignores the build information" main.go \
+	'src.replace("return bi.Main.Version", "return \"dev\"")'
 
 exit $failed

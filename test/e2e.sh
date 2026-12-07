@@ -127,6 +127,21 @@ port=$(cw c connect a/web | grep -o '127.0.0.1:[0-9]*' | cut -d: -f2)
 wait_for 60 "c reached a/web on 127.0.0.1:$port" http_ok "$port"
 ok "share and connect: c fetched a/web through the tunnel"
 
+# 3a. Connecting again keeps the port; sharing a name again replaces it and
+# says so; undoing what isn't there succeeds; this machine's name is known.
+out=$(cw c connect a/web) || fail "c connected to a/web again"
+grep -q "already on 127.0.0.1:$port" <<<"$out" || fail "connecting again moved a/web: $out"
+http_ok "$port" || fail "c lost a/web after connecting again"
+cw a share tmp 1 >/dev/null || fail "a shared tmp"
+out=$(cw a share tmp 2) || fail "a shared tmp again"
+[ "$out" = "Replaced tmp (was 1)." ] || fail "sharing tmp again said: $out"
+out=$(cw a unshare tmp) && [ "$out" = "Stopped sharing tmp." ] || fail "unshare said: $out"
+out=$(cw a unshare tmp) && grep -q 'nothing to do' <<<"$out" || fail "a second unshare said: $out"
+out=$(cw c disconnect a/nope) && grep -q 'nothing to do' <<<"$out" || fail "disconnecting nothing said: $out"
+if cw a connect a/web >/dev/null 2>"$work/self"; then fail "a connected to itself"; fi
+grep -q 'a is this machine' "$work/self" || fail "connecting to this machine said: $(cat "$work/self")"
+ok "repeats: connect keeps its port, share replaces, undoing nothing succeeds"
+
 # 3b. Connecting to a port another process holds fails and claims nothing,
 # and c's working connection to a/web stays.
 python3 -u -c 'import socket, time
@@ -216,6 +231,10 @@ EOF2
 probe() { printf 'GET / HTTP/1.0\r\n\r\n' | tailcat --key="$probe_key" "$a_addr" "$a_web" 2>/dev/null | grep -q '200 OK'; }
 refused() { ! probe; }
 wait_for 30 "the probe reached a/web with c's key before removal" probe
+# a connects to a share of c's, which the removal should drop.
+cw c share csh 1 >/dev/null
+wait_for 60 "a saw c's share" sh -c "CLOWDER_HOME=$work/a '$bin' ls | grep -q '^c .*csh'"
+cw a connect c/csh >/dev/null || fail "a connected to c/csh"
 cw b remove --owner-key-stdin c <"$work/owner.key" >/dev/null || fail "b removed c"
 wait_for 60 "a dropped c" sh -c "! CLOWDER_HOME=$work/a '$bin' ls | grep -q '^c '"
 # a's file drops c before a's daemon reloads it; wait for the daemon.
@@ -238,7 +257,9 @@ wait_for 30 "a's daemon reloaded the state without c" reloaded "$dropped"
 wait_for 30 "a refused c's key after removal" refused
 for _ in 1 2 3; do probe && fail "a still served c's key after removal"; done
 wait_for 60 "c lost access to a/web" http_down "$port"
-ok "removal: a refuses c's keys, and c's connection stopped"
+out=$(cw a ls)
+if grep -q '/csh' <<<"$out"; then fail "a kept its connection to the removed c: $out"; fi
+ok "removal: a refuses c's keys, c's connection stopped, a dropped its connection to c"
 
 # 6. a restarts with the same address, so its peers' copies stay right, and
 # the relay region it saved is one the relay map has.
@@ -246,7 +267,7 @@ curl -sf --max-time 10 https://tailcat.dev/derpmap.json -o "$work/www/derpmap.js
 before=$(addr a a)
 cw a down >/dev/null || fail "a stopped"
 [ "$(daemons a)" = 0 ] || fail "a's daemon still ran after down"
-cw a up || fail "a started again"
+cw a up >/dev/null || fail "a started again"
 [ "$(addr a a)" = "$before" ] || fail "a's address changed across a restart"
 [ "$(addr b a)" = "$before" ] || fail "b's copy of a's address changed"
 python3 - "$work/a/state.json" "$work/www/derpmap.json" <<'EOF' || fail "a saved a region that isn't in the relay map"
@@ -255,6 +276,15 @@ region = json.load(open(sys.argv[1]))["self"].get("regionID")
 sys.exit(str(region) not in json.load(open(sys.argv[2]))["Regions"])
 EOF
 ok "restart: a came back with the same address"
+
+# 6b. up restarts a running daemon, so a new binary takes over.
+daemon_pid() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pid"])' "$work/$1/status.json"; }
+old_pid=$(daemon_pid a)
+out=$(cw a up) || fail "a's up while running"
+grep -q restarted <<<"$out" || fail "up while running said: $out"
+[ "$(daemon_pid a)" != "$old_pid" ] || fail "up didn't restart a's daemon"
+[ "$(daemons a)" = 1 ] || fail "a ran $(daemons a) daemons after up"
+ok "up: a running daemon restarts"
 
 # 7. One daemon per home, and a relay change restarts it. Two commands that
 # start d at once leave one daemon; relay restarts it on the new map; down
@@ -266,11 +296,22 @@ cw d up >/dev/null 2>&1 &
 up2=$!
 wait "$up1" && wait "$up2" || fail "d started"
 [ "$(daemons d)" = 1 ] || fail "d ran $(daemons d) daemons after two ups at once"
+if cw d relay "http://127.0.0.1:$web/nope.json" >/dev/null 2>"$work/badrelay"; then fail "d took a relay URL without a map"; fi
+grep -q 'nothing changed' "$work/badrelay" || fail "a bad relay said: $(cat "$work/badrelay")"
+grep -q default <<<"$(cw d relay)" || fail "d saved a bad relay"
+gets() { grep -c 'GET /derpmap.json' "$work/www.log" || true; }
+before=$(gets)
+d_pid=$(daemon_pid d)
 cw d relay "http://127.0.0.1:$web/derpmap.json" >/dev/null || fail "d switched relays"
-grep -q 'GET /derpmap.json' "$work/www.log" || fail "d's daemon didn't load the new relay map"
+# clowder checks the map, and then d's restarted daemon loads it.
+[ "$(gets)" -ge $((before + 2)) ] || fail "d's daemon didn't load the new relay map"
+[ "$(daemon_pid d)" != "$d_pid" ] || fail "the relay change didn't restart d"
 [ "$(daemons d)" = 1 ] || fail "d ran $(daemons d) daemons after the relay change"
 out=$(cw d ls)
 if grep -q "isn't running" <<<"$out"; then fail "d wasn't running after the relay change"; fi
+d_pid=$(daemon_pid d)
+cw d relay default >/dev/null || fail "d went back to the default relay"
+[ "$(daemon_pid d)" != "$d_pid" ] || fail "relay default didn't restart d"
 cw d down >/dev/null || fail "d stopped"
 [ "$(daemons d)" = 0 ] || fail "d's daemon still ran after down"
 ok "lifecycle: one daemon per home; relay restarts it; down stops it"
@@ -278,11 +319,15 @@ ok "lifecycle: one daemon per home; relay restarts it; down stops it"
 # 8. c, removed, resets and joins again with a new identity.
 ident() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["self"]["machineKey"])' "$work/c/state.json"; }
 old_c=$(ident)
-CLOWDER_NAME=c cw c reset >/dev/null || fail "c reset"
+if cw c reset </dev/null >/dev/null 2>&1; then fail "reset went ahead without a yes"; fi
+[ "$old_c" = "$(ident)" ] || fail "an unanswered reset changed c's identity"
+cw c reset --yes >/dev/null || fail "c reset"
 [ "$old_c" != "$(ident)" ] || fail "reset kept c's identity"
 pair b c
 knows c b || fail "c lists b after rejoining"
+grep -q 'as c\.' "$work/join-b-c" || fail "c didn't keep its name: $(cat "$work/join-b-c")"
+grep -q '^c joined\.' "$work/invite-b-c" || fail "b didn't report c's name: $(cat "$work/invite-b-c")"
 wait_for 60 "a discovered the new c through b" knows a c
-ok "reset: c rejoined with a new identity"
+ok "reset: c asked first, kept its name, and rejoined with a new identity"
 
 echo "PASS ($pass checks)"

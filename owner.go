@@ -92,10 +92,10 @@ func (in *ownerInput) key(st *State) (ed25519.PrivateKey, error) {
 
 // confirm asks a yes/no question; anything but y or yes is no.
 func (in *ownerInput) confirm(question string) bool {
-	fmt.Print(question + " [y/N] ")
+	fmt.Fprint(out, question+" [y/N] ")
 	line, _ := in.r.ReadString('\n')
 	if in.fromStdin {
-		fmt.Println(strings.TrimSpace(line))
+		fmt.Fprintln(out, strings.TrimSpace(line))
 	}
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":

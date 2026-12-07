@@ -14,9 +14,9 @@ The server can keep listening on 127.0.0.1 only; clowder reaches it locally.
 
 ```sh
 clowder connect box-a/web 3000
-# box-a/web is on 127.0.0.1:3000.
+# box-a/web is on 127.0.0.1:3000. Undo with clowder disconnect box-a/web.
 ```
 
-Open http://127.0.0.1:3000. WebSockets and long-lived connections pass through. The port stays the same across restarts, so bookmarks keep working.
+Open http://127.0.0.1:3000. WebSockets and long-lived connections pass through. The port stays the same across restarts, and running `connect` again without a port keeps it, so bookmarks keep working.
 
 Share as many apps as you like, one name each: `clowder share api 8080`, `clowder share db 5432`.
