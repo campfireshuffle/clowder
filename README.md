@@ -43,6 +43,7 @@ The first `invite` creates your owner key and shows it once. clowder stores it n
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the owner key, signed records, sync, and how traffic flows.
 - [docs/relay.md](docs/relay.md): run your own relay instead of tailcat's free public ones.
+- [CONTRIBUTING.md](CONTRIBUTING.md): build, test, and the promises every change keeps.
 
 Every member can reach what the others share, so pair only machines you control. Each machine's keys live in its config directory (`~/Library/Application Support/clowder` on macOS, `~/.config/clowder` on Linux); don't copy it to another machine.
 
