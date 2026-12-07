@@ -10,10 +10,10 @@ Pair two machines with a one-time code. Every machine in the group learns about 
 ## Install
 
 ```sh
-go install github.com/campfireshuffle/clowder@latest
+brew install campfireshuffle/tap/clowder
 ```
 
-Or download a binary from [Releases](https://github.com/campfireshuffle/clowder/releases). clowder runs a small background service (a LaunchAgent on macOS, a systemd user unit on Linux) and starts it when needed.
+Or `go install github.com/campfireshuffle/clowder@latest`, or a binary from [Releases](https://github.com/campfireshuffle/clowder/releases). clowder runs a small background service (a LaunchAgent on macOS, a systemd user unit on Linux) and starts it when needed.
 
 ## Use
 
