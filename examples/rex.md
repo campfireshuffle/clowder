@@ -1,0 +1,53 @@
+# Reach Rex on another machine
+
+[Rex](https://www.superlogical.com/rex) runs a server on each machine that listens on a Unix socket. clowder can share that socket, so Rex on one of your machines can open the sessions of another, with no SSH or VPN in between.
+
+This example uses two machines in one group, `desk` and `laptop`. `laptop` opens `desk`'s sessions.
+
+## 1. Share the Rex socket on desk
+
+Find the socket:
+
+```sh
+rex server status | grep endpoint
+# endpoint: unix:///Users/you/Library/Application%20Support/rex/server.sock
+```
+
+Share it, with the path decoded:
+
+```sh
+clowder share rex "$HOME/Library/Application Support/rex/server.sock"
+```
+
+## 2. Connect from laptop
+
+Pick a local port you'll recognize:
+
+```sh
+clowder connect desk/rex 7400
+# desk/rex is on 127.0.0.1:7400.
+rex -S 127.0.0.1:7400 ls
+```
+
+The port is saved, so it stays the same across restarts of either machine.
+
+## 3. Add desk as a host
+
+From the command line:
+
+```sh
+rex hosts add desk 127.0.0.1:7400
+rex -S desk ls
+```
+
+Or in the Rex app: Settings → Remote Hosts → Add Remote Host, with `127.0.0.1:7400` as the URL.
+
+## Both ways
+
+Run the same two steps the other way round: `share` on laptop, then `connect laptop/rex 7401` on desk.
+
+## Notes
+
+- Anyone who can open `127.0.0.1:7400` on laptop gets desk's Rex, as you. On a machine you share with other people, keep that in mind.
+- If desk restarts, laptop reconnects on its own within about 15 seconds.
+- `clowder ls` shows each connection's local port.

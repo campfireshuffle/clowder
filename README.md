@@ -55,6 +55,10 @@ The first `clowder invite` on a new machine creates your owner key and shows it 
 
 A stolen machine can't add or remove machines without the key. Remove it from another machine, and the rest of the group refuses it.
 
+## Examples
+
+- [Reach Rex on another machine](examples/rex.md)
+
 ## How it works
 
 A group belongs to one person and holds that person's machines. Every machine has its own signing key, and its ID is that key. Your owner key certifies each machine as yours. Machines hold only its public half.
