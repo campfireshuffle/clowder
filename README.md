@@ -34,10 +34,10 @@ The first `invite` creates your owner key and shows it once. clowder stores it n
 
 ## Examples
 
-- [Reach Rex on another machine](examples/rex.md)
-- [SSH to another machine](examples/ssh.md)
-- [Open a web app on another machine](examples/web.md)
-- [Play a game hosted on another machine](examples/games.md)
+- [Reach Rex on another machine](docs/examples/rex.md)
+- [SSH to another machine](docs/examples/ssh.md)
+- [Open a web app on another machine](docs/examples/web.md)
+- [Play a game hosted on another machine](docs/examples/games.md)
 
 ## More
 
