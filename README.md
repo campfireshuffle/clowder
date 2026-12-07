@@ -26,6 +26,8 @@ clowder connect box-a/web    # reach box-a's "web" on 127.0.0.1
 clowder ls                   # list machines, links, shares and connections
 ```
 
+`clowder help <command>` or `clowder <command> --help` explains one command. For tab completion, add `source <(clowder completion bash)` or `source <(clowder completion zsh)` to your shell's startup file, or `clowder completion fish | source` for fish.
+
 `clowder help` lists the rest: `nc`, `remove`, `reset`, `unshare`, `disconnect`, `relay`, `up` and `down`. Each command that changes something says what it did and how to undo it. `unshare` undoes `share`, `disconnect` undoes `connect`, and `reset` takes a machine out of its group, after asking. Then `clowder remove <name>` on another machine drops it from the others' lists.
 
 ## The owner key

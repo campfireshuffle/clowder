@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -51,11 +52,107 @@ Usage:
   clowder relay [<derp-map-url> | default]
                                        show or set this machine's relay map
   clowder up | down                    start or stop the background service
+  clowder completion bash|zsh|fish     print a shell completion script
   clowder version                      print clowder's version
 
 invite and remove ask for the owner key, which the first invite on a new
 machine creates. --owner-key-stdin reads it, and invite's answer, from stdin.
+Run clowder help <command>, or clowder <command> --help, for a command's details.
 `
+
+// A command is one of clowder's subcommands. setup defines its flags on fs
+// and returns the function that runs it with the remaining arguments, of
+// which there must be min to max.
+type command struct {
+	name, args, help string
+	min, max         int
+	setup            func(fs *flag.FlagSet) func(args []string) error
+}
+
+func noFlags(run func(args []string) error) func(*flag.FlagSet) func([]string) error {
+	return func(*flag.FlagSet) func([]string) error { return run }
+}
+
+func ownerKeyFlag(fs *flag.FlagSet) *bool {
+	return fs.Bool("owner-key-stdin", false, "read the owner key, and invite's answer, from stdin")
+}
+
+var commands = []command{
+	{name: "invite", args: "[--owner-key-stdin]", max: 0,
+		help: "Print a one-time code that adds another machine to your group. The first\ninvite on a machine creates the owner key and shows it once. Press Ctrl-C\nto cancel; the code stops working.",
+		setup: func(fs *flag.FlagSet) func([]string) error {
+			stdin := ownerKeyFlag(fs)
+			return func([]string) error { return invite(newOwnerInput(*stdin)) }
+		}},
+	{name: "join", args: "<code>", min: 1, max: 1,
+		help:  "Join the group whose machine printed the code with clowder invite.\nclowder reset leaves it again.",
+		setup: noFlags(func(a []string) error { return join(a[0]) })},
+	{name: "ls", help: "List the machines in the group, this machine's shares and its connections.",
+		setup: noFlags(func([]string) error { return list() })},
+	{name: "share", args: "[--udp] <name> <target>", min: 2, max: 2,
+		help: "Let your other machines reach a target on this one under a name. The target\nis a port, a host:port or a Unix socket. Sharing a name again replaces it.\nclowder unshare <name> undoes it.",
+		setup: func(fs *flag.FlagSet) func([]string) error {
+			udp := fs.Bool("udp", false, "share a UDP port")
+			return func(a []string) error {
+				proto := "tcp"
+				if *udp {
+					proto = "udp"
+				}
+				return share(a[0], a[1], proto)
+			}
+		}},
+	{name: "unshare", args: "<name>", min: 1, max: 1,
+		help:  "Stop sharing a name. Machines connected to it can't reach it any more.",
+		setup: noFlags(func(a []string) error { return unshare(a[0]) })},
+	{name: "connect", args: "<machine>/<share> [port]", min: 1, max: 2,
+		help: "Listen on 127.0.0.1 and carry each connection to a machine's share. Without a\nport, clowder picks one, and keeps it when you connect again. With a port,\nthe connection moves there. clowder disconnect undoes it.",
+		setup: noFlags(func(a []string) error {
+			port := ""
+			if len(a) == 2 {
+				port = a[1]
+			}
+			return connect(a[0], port)
+		})},
+	{name: "disconnect", args: "<machine>/<share>", min: 1, max: 1,
+		help:  "Stop listening for a machine's share, as clowder ls lists it under CONNECTED.",
+		setup: noFlags(func(a []string) error { return disconnect(a[0]) })},
+	{name: "nc", args: "<machine>/<share>", min: 1, max: 1,
+		help:  "Connect stdin and stdout to a machine's TCP share, as SSH's ProxyCommand.",
+		setup: noFlags(func(a []string) error { return nc(a[0]) })},
+	{name: "remove", args: "[--owner-key-stdin] <machine>", min: 1, max: 1,
+		help: "Remove a machine from the group for good, with the owner key. Every member\nrefuses it from then on. To use it again, run clowder reset on it and invite it.",
+		setup: func(fs *flag.FlagSet) func([]string) error {
+			stdin := ownerKeyFlag(fs)
+			return func(a []string) error { return remove(a[0], newOwnerInput(*stdin)) }
+		}},
+	{name: "reset", args: "[--yes]",
+		help: "Forget this machine's identity, group, shares and connections, and start\nwith a new identity in no group. The relay setting and the name stay. The\nother machines list it until clowder remove <name> runs on one of them.",
+		setup: func(fs *flag.FlagSet) func([]string) error {
+			yes := fs.Bool("yes", false, "don't ask first")
+			return func([]string) error { return reset(*yes, newOwnerInput(false)) }
+		}},
+	{name: "relay", args: "[<derp-map-url> | default]", max: 1,
+		help:  "Show this machine's relay map, or set it to the DERP map at a URL, which\nmust serve one. default goes back to tailcat's public relays. A change\nrestarts clowder.",
+		setup: noFlags(relay)},
+	{name: "up", help: "Install the background service for this binary and (re)start it.",
+		setup: noFlags(func([]string) error { return upCmd() })},
+	{name: "down", help: "Stop the background service and uninstall it. clowder up undoes it.",
+		setup: noFlags(func([]string) error { return downCmd() })},
+	{name: "completion", args: "bash|zsh|fish", min: 1, max: 1,
+		help:  "Print a shell completion script. Load it with:\n\n  source <(clowder completion bash)   # in ~/.bashrc\n  source <(clowder completion zsh)    # in ~/.zshrc\n  clowder completion fish | source    # in ~/.config/fish/config.fish",
+		setup: noFlags(func(a []string) error { return completion(a[0]) })},
+	{name: "version", help: "Print clowder's version.",
+		setup: noFlags(func([]string) error { fmt.Fprintln(out, "clowder", versionString()); return nil })},
+}
+
+func lookup(name string) *command {
+	for i := range commands {
+		if commands[i].name == name {
+			return &commands[i]
+		}
+	}
+	return nil
+}
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -69,109 +166,86 @@ func run(args []string) error {
 		fmt.Fprint(out, usage)
 		return nil
 	}
-	cmd, args := args[0], args[1:]
-	takeFlag := func(name string) bool {
-		if i := slices.Index(args, name); i >= 0 {
-			args = slices.Delete(args, i, i+1)
-			return true
-		}
-		return false
-	}
-	keyStdin := false
-	if cmd == "invite" || cmd == "remove" {
-		keyStdin = takeFlag("--owner-key-stdin")
-	}
-	want := func(min, max int) error {
-		if len(args) < min || len(args) > max {
-			return fmt.Errorf("wrong number of arguments to %s; see clowder help", cmd)
-		}
-		return nil
-	}
-	switch cmd {
-	case "help", "-h", "--help":
+	name, args := args[0], args[1:]
+	switch name {
+	case "-h", "-help", "--help":
 		fmt.Fprint(out, usage)
 		return nil
-	case "version", "--version":
-		fmt.Fprintln(out, "clowder", versionString())
+	case "--version":
+		name = "version"
+	case "help":
+		if len(args) == 0 {
+			fmt.Fprint(out, usage)
+			return nil
+		}
+		c := lookup(args[0])
+		if c == nil {
+			return fmt.Errorf("unknown command %q; see clowder help", args[0])
+		}
+		c.usage()
 		return nil
-	case "invite":
-		if err := want(0, 0); err != nil {
-			return err
-		}
-		return invite(newOwnerInput(keyStdin))
-	case "join":
-		if err := want(1, 1); err != nil {
-			return err
-		}
-		return join(args[0])
-	case "ls":
-		if err := want(0, 0); err != nil {
-			return err
-		}
-		return list()
-	case "share":
-		proto := "tcp"
-		if takeFlag("--udp") {
-			proto = "udp"
-		}
-		if err := want(2, 2); err != nil {
-			return err
-		}
-		return share(args[0], args[1], proto)
-	case "unshare":
-		if err := want(1, 1); err != nil {
-			return err
-		}
-		return unshare(args[0])
-	case "connect":
-		if err := want(1, 2); err != nil {
-			return err
-		}
-		port := ""
-		if len(args) == 2 {
-			port = args[1]
-		}
-		return connect(args[0], port)
-	case "disconnect":
-		if err := want(1, 1); err != nil {
-			return err
-		}
-		return disconnect(args[0])
-	case "nc":
-		if err := want(1, 1); err != nil {
-			return err
-		}
-		return nc(args[0])
-	case "reset":
-		yes := takeFlag("--yes")
-		if err := want(0, 0); err != nil {
-			return err
-		}
-		return reset(yes, newOwnerInput(false))
-	case "remove":
-		if err := want(1, 1); err != nil {
-			return err
-		}
-		return remove(args[0], newOwnerInput(keyStdin))
-	case "relay":
-		if err := want(0, 1); err != nil {
-			return err
-		}
-		return relay(args)
-	case "up":
-		if err := want(0, 0); err != nil {
-			return err
-		}
-		return upCmd()
-	case "down":
-		if err := want(0, 0); err != nil {
-			return err
-		}
-		return downCmd()
+	// Hidden: the service runs the daemon, and completion scripts call
+	// __complete with the words typed so far. Neither parses flags.
 	case "daemon":
 		return runDaemon()
+	case "__complete":
+		for _, w := range complete(args) {
+			fmt.Fprintln(out, w)
+		}
+		return nil
 	}
-	return fmt.Errorf("unknown command %q; see clowder help", cmd)
+	c := lookup(name)
+	if c == nil {
+		return fmt.Errorf("unknown command %q; see clowder help", name)
+	}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	runCmd := c.setup(fs)
+	rest, err := parseArgs(fs, args)
+	switch {
+	case errors.Is(err, flag.ErrHelp):
+		c.usage()
+		return nil
+	case err != nil:
+		return fmt.Errorf("%v; see clowder help %s", err, name)
+	case len(rest) < c.min || len(rest) > c.max:
+		return fmt.Errorf("usage: clowder %s %s", name, c.args)
+	}
+	return runCmd(rest)
+}
+
+// parseArgs parses fs's flags wherever they appear among args and returns
+// the other arguments in order. Arguments after -- are never flags.
+func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
+	var rest []string
+	for len(args) > 0 {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		// fs.Parse stops at the first non-flag, or just after a "--".
+		if n := len(args) - len(fs.Args()); n > 0 && args[n-1] == "--" {
+			return append(rest, fs.Args()...), nil
+		}
+		args = fs.Args()
+		if len(args) > 0 {
+			rest, args = append(rest, args[0]), args[1:]
+		}
+	}
+	return rest, nil
+}
+
+// usage prints the command's usage line, what it does, and its flags.
+func (c *command) usage() {
+	fmt.Fprintf(out, "Usage: clowder %s %s\n\n%s\n", c.name, c.args, c.help)
+	fs := flag.NewFlagSet(c.name, flag.ContinueOnError)
+	c.setup(fs)
+	n := 0
+	fs.VisitAll(func(*flag.Flag) { n++ })
+	if n > 0 {
+		fmt.Fprintln(out, "\nFlags:")
+		fs.SetOutput(out)
+		fs.PrintDefaults()
+	}
 }
 
 func versionString() string { return buildVersion(version, debug.ReadBuildInfo) }

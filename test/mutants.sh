@@ -97,5 +97,9 @@ mutant "the service runs the Cellar path" service.go \
 	'src.replace("\treturn link\n", "\treturn exe\n")'
 mutant "version ignores the build information" main.go \
 	'src.replace("return bi.Main.Version", "return \"dev\"")'
+mutant "--help is an error" main.go \
+	'src.replace("case errors.Is(err, flag.ErrHelp):", "case false:")'
+mutant "completion offers no shares" completion.go \
+	'src.replace("got = append(got, m.Name+\"/\"+share)", "_ = share")'
 
 exit $failed

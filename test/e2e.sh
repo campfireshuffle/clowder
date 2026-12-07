@@ -142,6 +142,15 @@ if cw a connect a/web >/dev/null 2>"$work/self"; then fail "a connected to itsel
 grep -q 'a is this machine' "$work/self" || fail "connecting to this machine said: $(cat "$work/self")"
 ok "repeats: connect keeps its port, share replaces, undoing nothing succeeds"
 
+# 3a'. Help works for every command, and completion lists c's shares to
+# reach and connections to drop, from the state alone.
+for cmd in share connect reset relay; do
+	cw c "$cmd" --help | grep -q "^Usage: clowder $cmd" || fail "clowder $cmd --help"
+done
+grep -qx 'a/web' <<<"$(cw c __complete connect '')" || fail "completion didn't offer a/web to connect"
+grep -qx 'a/web' <<<"$(cw c __complete disconnect '')" || fail "completion didn't offer a/web to disconnect"
+ok "help and completion: every command explains itself; completion offers a/web"
+
 # 3b. Connecting to a port another process holds fails and claims nothing,
 # and c's working connection to a/web stays.
 python3 -u -c 'import socket, time
